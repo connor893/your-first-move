@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
-import { kv } from '@vercel/kv';
+import { createClient } from '@vercel/kv';
+
+const kv = createClient({
+  url: process.env.UPSTASH_REDIS_REST_URL,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN,
+});
 
 export async function POST(request) {
   try {
@@ -19,18 +24,26 @@ export async function POST(request) {
       id: proofId,
       userId,
       step,
-      instruction,
+      text: instruction,
       proofText: proofText.trim(),
       verifications: [],
       status: 'pending',
       createdAt: Date.now()
     };
     
+    // TESTING MODE START: Auto-approve all proofs
+    // TESTING MODE: Auto-approve all proofs
+    proof.status = 'verified';
+    // Don't add to queue in testing mode
+    // TESTING MODE END
+    
     // Store proof
     await kv.set(`proof:${proofId}`, proof);
     
+    // TESTING MODE START: Skip queue
     // Add to verification queue
-    await kv.lpush('queue:pending', proofId);
+    // await kv.lpush('queue:pending', proofId);
+    // TESTING MODE END
     
     return NextResponse.json(proof);
   } catch (error) {

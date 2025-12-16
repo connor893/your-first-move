@@ -1,5 +1,10 @@
 import { NextResponse } from 'next/server';
-import { kv } from '@vercel/kv';
+import { createClient } from '@vercel/kv';
+
+const kv = createClient({
+  url: process.env.UPSTASH_REDIS_REST_URL,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN,
+});
 
 export async function GET(request) {
   try {
@@ -33,6 +38,24 @@ export async function POST(request) {
   } catch (error) {
     console.error('Save progress error:', error);
     return NextResponse.json({ error: 'Failed to save progress' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('userId');
+    
+    if (!userId) {
+      return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
+    }
+    
+    await kv.del(`user:${userId}:progress`);
+    
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Delete progress error:', error);
+    return NextResponse.json({ error: 'Failed to delete progress' }, { status: 500 });
   }
 }
 
