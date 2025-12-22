@@ -1,57 +1,16 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { INSTRUCTIONS } from '@/lib/instructions';
 
-function generateUserId() {
-  if (typeof window === 'undefined') return null;
-  let userId = localStorage.getItem('yfm_userId');
-  if (!userId) {
-    userId = `user_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    localStorage.setItem('yfm_userId', userId);
-  }
-  return userId;
-}
-
-
 export default function Home() {
-  const [userId, setUserId] = useState(null);
   const [view, setView] = useState('input'); // input, action, complete
   const [intent, setIntent] = useState('');
   const [progress, setProgress] = useState(null);
   const [currentStep, setCurrentStep] = useState(0);
-  const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    const id = generateUserId();
-    setUserId(id);
-    
-    // Load progress
-    if (id) {
-      loadProgress(id);
-    }
-  }, []);
-
-  async function loadProgress(id) {
-    try {
-      const res = await fetch(`/api/progress?userId=${id}`);
-      const data = await res.json();
-      if (data && data.instructions && Array.isArray(data.instructions)) {
-        setProgress(data);
-        setCurrentStep(data.step || 0);
-        if (data.step > 0 && data.step < data.instructions.length) {
-          setView('action');
-        } else if (data.step >= data.instructions.length) {
-          setView('complete');
-        }
-      }
-    } catch (error) {
-      console.error('Failed to load progress:', error);
-    }
-  }
-
-  async function handleSubmitIntent() {
-    if (!intent || !userId) return;
+  function handleSubmitIntent() {
+    if (!intent) return;
     
     // Parse archetype:domain from dropdown value
     const [archetype, domain] = intent.split(':');
@@ -67,41 +26,23 @@ export default function Home() {
       return;
     }
     
-    setLoading(true);
-    try {
-      // Transform instructions to match expected format
-      const transformedInstructions = instructions.map(step => ({
-        text: step.text,
-        proofPrompt: step.proofPrompt,
-        proofType: step.proofType
-      }));
-      
-      const progressData = {
-        archetype,
-        domain,
-        step: 0,
-        instructions: transformedInstructions
-      };
-      
-      // Save progress to database
-      await fetch('/api/progress', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId,
-          progress: progressData
-        })
-      });
-      
-      setProgress(progressData);
-      setCurrentStep(0);
-      setView('action');
-    } catch (error) {
-      console.error('Failed to load instructions:', error);
-      alert('Failed to load instructions. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    // Transform instructions to match expected format
+    const transformedInstructions = instructions.map(step => ({
+      text: step.text,
+      proofPrompt: step.proofPrompt,
+      proofType: step.proofType
+    }));
+    
+    const progressData = {
+      archetype,
+      domain,
+      step: 0,
+      instructions: transformedInstructions
+    };
+    
+    setProgress(progressData);
+    setCurrentStep(0);
+    setView('action');
   }
 
   function handleNextStep() {
@@ -111,20 +52,6 @@ export default function Home() {
     const newStep = currentStep + 1;
     setCurrentStep(newStep);
     
-    // Update progress in database
-    if (userId) {
-      fetch('/api/progress', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId,
-          progress: { ...progress, step: newStep }
-        })
-      }).catch(error => {
-        console.error('Failed to save progress:', error);
-      });
-    }
-    
     // Check if we've completed all steps
     if (newStep >= instructions.length) {
       setView('complete');
@@ -133,18 +60,7 @@ export default function Home() {
     }
   }
 
-  async function handleReset() {
-    if (!userId) return;
-    
-    try {
-      // Clear progress from database
-      await fetch(`/api/progress?userId=${userId}`, {
-        method: 'DELETE'
-      });
-    } catch (error) {
-      console.error('Failed to clear progress:', error);
-    }
-    
+  function handleReset() {
     // Reset all state
     setView('input');
     setIntent('');
@@ -233,10 +149,10 @@ export default function Home() {
           </div>
           <button
             onClick={handleSubmitIntent}
-            disabled={!intent || loading}
+            disabled={!intent}
             className="w-full bg-white text-black px-6 py-4 rounded-lg font-bold text-lg hover:bg-zinc-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {loading ? 'Loading...' : 'Show me what to do first'}
+            Show me what to do first
           </button>
         </div>
       )}
