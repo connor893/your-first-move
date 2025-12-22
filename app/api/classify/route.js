@@ -3,8 +3,8 @@ import { createClient } from '@vercel/kv';
 import { INSTRUCTIONS } from '@/lib/instructions';
 
 const kv = createClient({
-  url: process.env.UPSTASH_REDIS_REST_URL,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN,
+  url: process.env.KV_REST_API_URL,
+  token: process.env.KV_REST_API_TOKEN,
 });
 
 function classifyIntent(intent) {
